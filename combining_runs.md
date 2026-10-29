@@ -103,6 +103,29 @@ library-level. Use it to check per-run yield and ASV recovery, then use
 A `phyloseq` object for the per-library table is also written to
 `results/physeq_vsearch.rds`, using the same VSEARCH taxonomy and rooted tree.
 
+## Checking that the runs agree
+
+Before interpreting the combined table, check that the libraries of a subject are
+more similar to each other than to the other subjects. `run_agreement.ipynb` in
+the repository root does this. It reads `results/physeq_vsearch.rds` (the
+per-library object, not `results/combined`) and writes `results/run_agreement/`:
+
+- per-run yield and ASV richness, and the depth ratio between the libraries of a
+  subject;
+- ASV overlap (Jaccard) between the libraries of a subject;
+- within- vs. between-subject Bray-Curtis, weighted and unweighted UniFrac
+  distances, with a within/between ratio per subject;
+- a Mantel test asking whether the two runs order the subjects the same way;
+- PCoA plots with the libraries of each subject joined by a line.
+
+Read it as: a median within/between ratio well below 1, together with a high
+Mantel r, means the runs of a sample are comparable. A batch-coloured PCoA on its
+own is not enough, because every subject contributes one library to each run, so
+batch and subject are orthogonal and some separation by colour is expected.
+
+The notebook needs an R Jupyter kernel (`ir`) and runs from the repository root;
+edit the configuration cell to change the subject/batch metadata columns.
+
 ## Caveats
 
 - **ASV filtering happens before combining.** `--min_asv_sample` counts
@@ -191,4 +214,5 @@ Before interpreting the combined results:
 - Check `combining_summary.txt` to confirm that run-specific columns were
   dropped and that nothing biologically meaningful was lost.
 - Inspect the per-library report for a run effect (reads, ASV richness) before
-  treating the combined sample as one observation.
+  treating the combined sample as one observation. `run_agreement.ipynb` does
+  this and the paired beta diversity comparison in one go.

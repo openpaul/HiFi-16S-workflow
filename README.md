@@ -227,9 +227,13 @@ each sequencing run separately by giving libraries from the same run the same
 (for example `subject`), and run the pipeline with `--group_samples_by subject`.
 The pipeline then sums the ASV table per subject and writes combined diversity,
 taxonomy and barplot outputs to `results/combined`, including a ready-to-use
-`phyloseq` object (`physeq_combined.rds`). See
-[combining_runs.md](combining_runs.md) for the metadata layout, caveats and
-instructions for merging runs that were processed separately.
+`phyloseq` object (`physeq_combined.rds`). To check that the runs of a sample
+actually agree before interpreting the combined table, run
+[`run_agreement.ipynb`](run_agreement.ipynb): per-run yield and richness, ASV
+overlap between the libraries of a subject, paired beta diversity distances and
+a Mantel test. See [combining_runs.md](combining_runs.md) for the metadata
+layout, caveats and instructions for merging runs that were processed
+separately.
 
 ## Run time and compute requirements <a name="runtime"></a>
 
