@@ -52,6 +52,8 @@ read_otu <- function(path) {
     phyloseq::otu_table(m, taxa_are_rows = TRUE)
 }
 
+uninformative_pattern <- "^(uncultured|unidentified|unknown)\\b|metagenome$"
+
 read_taxonomy <- function(path) {
     tax <- read.delim(
         path,
@@ -75,10 +77,12 @@ read_taxonomy <- function(path) {
         # (e.g. "p__") would otherwise not be at the start of the string
         x <- sub("^[a-z]__", "", trimws(x), perl = TRUE)
         x <- trimws(gsub("_", " ", x))
-        x <- x[x != "" & !is.na(x)]
         length(x) <- length(ranks)
-        # Naive-Bayes marks ranks below the bootstrap cut-off as "Unclassified"
-        x[x %in% "Unclassified"] <- NA
+        # Empty ranks ("g__"), the "Unclassified"/"Unassigned" placeholders and
+        # labels without information (SILVA "uncultured bacterium", "gut
+        # metagenome", ...) mean "no name at this rank": make them NA
+        uninformative <- grepl(uninformative_pattern, x, ignore.case = TRUE, perl = TRUE)
+        x[is.na(x) | x == "" | x %in% c("Unclassified", "Unassigned") | uninformative] <- NA
         x
     }, character(length(ranks)))
 

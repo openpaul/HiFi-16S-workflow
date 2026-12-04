@@ -10,6 +10,11 @@
   database (`Silva`, `GTDB` or `GG2`) instead of merging all three.
 - Added `--tax_source` (default `vsearch`) to choose whether the phyloseq objects,
   the combined-sample outputs and PICRUSt2 use the VSEARCH or the Naive-Bayes taxonomy.
+- Added `--organelle_filter` to remove chloroplast, mitochondrial and eukaryotic ASVs
+  (classified with SILVA) right after ASV filtering, so all downstream steps use the
+  cleaned table.
+- The phyloseq export sets uninformative labels ("uncultured ...", "... metagenome",
+  "unidentified", "Unassigned") to NA.
 - Fixed a typo in the `filter_dada2` branch that uses only `--p-min-frequency`.
 
 # v0.9 changelog

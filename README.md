@@ -130,6 +130,10 @@ nextflow run main.nf --help
   --tax_source    Taxonomy used for the phyloseq objects, the combined-sample outputs
                   (--group_samples_by) and PICRUSt2: "vsearch" or "nb" (Naive-Bayes).
                   Output names follow the choice, e.g. physeq_nb.rds (default: vsearch)
+  --organelle_filter    Classify ASVs with SILVA (--silva_db) and remove those labelled
+                        chloroplast, mitochondria or Eukaryota before diversity and
+                        taxonomy. Removed ASVs and reads per sample are written to
+                        results/organelle_filter (default: false)
   --skip_primer_trim    Skip all primers trimming (switch off cutadapt and DADA2 primers
                         removal) (default: trim with cutadapt)
   --skip_nb    Skip Naive-Bayes classification (only uses VSEARCH) (default: false)

@@ -23,7 +23,7 @@ include { import_qiime2; demux_summarize } from './modules/qc'
 include { learn_error; dada2_denoise; dada2_denoise_with_error_model } from './modules/dada2'
 include { mergeASV; filter_dada2; dada2_qc; dada2_rarefaction } from './modules/dada2'
 
-include { class_tax; dada2_assignTax } from './modules/taxonomy'
+include { class_tax; dada2_assignTax; organelle_filter } from './modules/taxonomy'
 include { export_biom; export_biom_skip_nb } from './modules/taxonomy'
 
 include { combine_runs; export_combined; barplot_combined; qiime2_diversity_combined } from './modules/combine'
@@ -123,6 +123,7 @@ log_text = """
     GreenGenes2 database for Naive Bayes classifier: $params.gg2_db
     Naive Bayes database(s) to use: $params.nb_db
     Taxonomy used for phyloseq and combined outputs: $params.tax_source
+    Remove chloroplast/mitochondria/eukaryote ASVs (SILVA): $params.organelle_filter
     Database to prioritize for Naive Bayes classifier (only with --nb_db all): $params.db_to_prioritize
     VSEARCH maxreject: $params.maxreject
     VSEARCH maxaccept: $params.maxaccept
@@ -222,38 +223,53 @@ workflow pb16S {
 
         // Filter and QC DADA2 results
         filter_dada2(mergeASV.out.asv_freq, mergeASV.out.asv_seq, dynamic_min_asv_totalfreq, dynamic_min_asv_sample)
-        dada2_qc(mergeASV.out.asv_stats, filter_dada2.out.asv_freq, metadata_file)
+
+        // Optionally drop chloroplast, mitochondrial and eukaryotic ASVs (SILVA)
+        // so that every downstream step works on the cleaned table
+        if (params.organelle_filter) {
+            organelle_filter(filter_dada2.out.asv_freq, filter_dada2.out.asv_seq,
+                             filter_dada2.out.asv_seq_fasta, file(params.silva_db),
+                             params.flag_organelles_script)
+            asv_freq_final = organelle_filter.out.asv_freq
+            asv_seq_final = organelle_filter.out.asv_seq
+            asv_fasta_final = organelle_filter.out.asv_seq_fasta
+        } else {
+            asv_freq_final = filter_dada2.out.asv_freq
+            asv_seq_final = filter_dada2.out.asv_seq
+            asv_fasta_final = filter_dada2.out.asv_seq_fasta
+        }
+        dada2_qc(mergeASV.out.asv_stats, asv_freq_final, metadata_file)
 
         // Rarefaction and phylogeny
         if (params.rarefaction_depth > 0) {
-            qiime2_phylogeny_diversity(metadata_file, filter_dada2.out.asv_seq,
-                filter_dada2.out.asv_freq, params.rarefaction_depth, n_sample)
+            qiime2_phylogeny_diversity(metadata_file, asv_seq_final,
+                asv_freq_final, params.rarefaction_depth, n_sample)
         } else {
-            qiime2_phylogeny_diversity(metadata_file, filter_dada2.out.asv_seq,
-                filter_dada2.out.asv_freq, dada2_qc.out.rarefaction_depth, n_sample)
+            qiime2_phylogeny_diversity(metadata_file, asv_seq_final,
+                asv_freq_final, dada2_qc.out.rarefaction_depth, n_sample)
         }
         
-        dada2_rarefaction(filter_dada2.out.asv_freq, metadata_file, dada2_qc.out.alpha_depth)
+        dada2_rarefaction(asv_freq_final, metadata_file, dada2_qc.out.alpha_depth)
 
         // Taxonomy classification
-        class_tax(filter_dada2.out.asv_seq, filter_dada2.out.asv_freq, 
+        class_tax(asv_seq_final, asv_freq_final, 
                  params.vsearch_db, params.vsearch_tax)
 
         if (params.skip_nb) {
-            export_biom_skip_nb(filter_dada2.out.asv_freq, class_tax.out.tax_tsv)
-            barplot(filter_dada2.out.asv_freq, class_tax.out.tax_vsearch, 
+            export_biom_skip_nb(asv_freq_final, class_tax.out.tax_tsv)
+            barplot(asv_freq_final, class_tax.out.tax_vsearch, 
                    metadata_file, "taxonomy_barplot_vsearch.qzv")
             nb_tax = []
             biom_file = export_biom_skip_nb.out.biom_vsearch
         } else {
-            dada2_assignTax(filter_dada2.out.asv_seq_fasta, filter_dada2.out.asv_seq,
-                          filter_dada2.out.asv_freq, nb_ref_dbs, params.dadaAssign_script,
+            dada2_assignTax(asv_fasta_final, asv_seq_final,
+                          asv_freq_final, nb_ref_dbs, params.dadaAssign_script,
                           params.nb_db, params.db_to_prioritize)
-            export_biom(filter_dada2.out.asv_freq, dada2_assignTax.out.best_nb_tax, 
+            export_biom(asv_freq_final, dada2_assignTax.out.best_nb_tax, 
                        class_tax.out.tax_tsv)
-            barplot(filter_dada2.out.asv_freq, class_tax.out.tax_vsearch, 
+            barplot(asv_freq_final, class_tax.out.tax_vsearch, 
                    metadata_file, "taxonomy_barplot_vsearch.qzv")
-            barplot_nb(filter_dada2.out.asv_freq, dada2_assignTax.out.best_nb_tax_qza, 
+            barplot_nb(asv_freq_final, dada2_assignTax.out.best_nb_tax_qza, 
                       metadata_file, "taxonomy_barplot_nb.qzv")
             nb_tax = dada2_assignTax.out.best_nb_tax_tsv
             biom_file = params.tax_source == "nb" ? export_biom.out.biom : export_biom.out.biom_vsearch
@@ -263,16 +279,16 @@ workflow pb16S {
         tax_main = params.tax_source == "nb" ? dada2_assignTax.out.best_nb_tax_qza : class_tax.out.tax_vsearch
 
         // Build a phyloseq object for the per-library analysis
-        make_phyloseq(filter_dada2.out.asv_freq, tax_main,
+        make_phyloseq(asv_freq_final, tax_main,
                       qiime2_phylogeny_diversity.out.qiime2_tree_qza,
                       metadata_file, params.make_phyloseq_script)
 
         // Combine libraries from the same biological sample
         if (params.group_samples_by) {
-            combine_runs(filter_dada2.out.asv_freq, metadata_file,
+            combine_runs(asv_freq_final, metadata_file,
                          params.combine_metadata_script, params.group_samples_by)
             export_combined(combine_runs.out.grouped_table,
-                            filter_dada2.out.asv_seq, tax_main)
+                            asv_seq_final, tax_main)
             barplot_combined(combine_runs.out.grouped_table, tax_main,
                              combine_runs.out.grouped_metadata,
                              "taxonomy_barplot_${params.tax_source}_combined.qzv")
@@ -297,7 +313,7 @@ workflow pb16S {
 
         // Optional PICRUSt2 analysis
         if (params.run_picrust2) {
-            picrust2(filter_dada2.out.asv_seq_fasta, biom_file)
+            picrust2(asv_fasta_final, biom_file)
         }
 
         // Generate reports
