@@ -71,10 +71,14 @@ read_taxonomy <- function(path) {
     ranks <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus", "Species")
     parts <- strsplit(as.character(tax[[tax_column]]), ";", fixed = TRUE)
     matrix_rows <- vapply(parts, function(x) {
-        x <- sub("^[a-z]__", "", x, perl = TRUE)
+        # Trim first: ranks after the first follow "; ", so the prefix
+        # (e.g. "p__") would otherwise not be at the start of the string
+        x <- sub("^[a-z]__", "", trimws(x), perl = TRUE)
         x <- trimws(gsub("_", " ", x))
         x <- x[x != "" & !is.na(x)]
         length(x) <- length(ranks)
+        # Naive-Bayes marks ranks below the bootstrap cut-off as "Unclassified"
+        x[x %in% "Unclassified"] <- NA
         x
     }, character(length(ranks)))
 

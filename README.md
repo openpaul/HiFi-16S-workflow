@@ -123,7 +123,13 @@ nextflow run main.nf --help
   --gtdb_db    Location of GTDB r202 for taxonomy classification
   --gg2_db    Location of GreenGenes2 database for taxonomy classification
   --db_to_prioritize    Prioritize this database for taxonomy assignment. Must be one of the 
-                        following: GG2, GTDB, Silva (default: GG2)
+                        following: GG2, GTDB, Silva. Only used with --nb_db all (default: GG2)
+  --nb_db    Database(s) for Naive-Bayes classification. "all" classifies against
+             Silva, GTDB and GG2 and merges the results; "Silva", "GTDB" or "GG2" uses only
+             that database, so all ASVs share one nomenclature (default: all)
+  --tax_source    Taxonomy used for the phyloseq objects, the combined-sample outputs
+                  (--group_samples_by) and PICRUSt2: "vsearch" or "nb" (Naive-Bayes).
+                  Output names follow the choice, e.g. physeq_nb.rds (default: vsearch)
   --skip_primer_trim    Skip all primers trimming (switch off cutadapt and DADA2 primers
                         removal) (default: trim with cutadapt)
   --skip_nb    Skip Naive-Bayes classification (only uses VSEARCH) (default: false)
@@ -326,6 +332,10 @@ pipeline steps are not able to find specific command-line tools (e.g. qiime).
   the taxonomy assignment will prioritize Silva -> GreenGenes2 -> GTDB. In the `nb_tax` output folder,
   you can find the taxonomy assignment for each individual database, too, if you would like to
   use just a single database for Naive-Bayes classification.
+
+  To skip the merging altogether, set `--nb_db Silva` (or `GTDB`, `GG2`). Only that database is
+  then used, and `best_taxonomy.tsv` is its classification with one consistent nomenclature.
+  Only the database you choose needs to be present.
 
   There is also a VSEARCH taxonomy classification using the a single database (GTDB r220 by default) only in the file called
   `results/vsearch_merged_freq_tax.tsv` that may provide a more consistent annotation. This uses

@@ -1,137 +1,158 @@
 library(dada2)
 
+# Usage:
+#   Rscript dada2_assign_tax.R <asv.fasta> <threads> <minBoot> <nb_db> <db_to_prioritize> <ref_db>...
+#
+# nb_db = "all"                 -> classify against Silva, GTDB and GG2 and merge the
+#                                  results (preferring db_to_prioritize); expects three
+#                                  reference files in the order Silva, GTDB, GG2.
+# nb_db = "Silva"|"GTDB"|"GG2"  -> classify against that one database only, no merging;
+#                                  expects one reference file. db_to_prioritize is ignored.
+
 args <- commandArgs(trailingOnly = TRUE)
 
-# test if there is at least one argument: if not, return an error
-if (length(args) != 7) {
+if (length(args) < 6) {
   stop("Wrong number of arguments", call. = FALSE)
 }
 
 seqs <- args[1]
 threads <- as.numeric(args[2])
-silva_db <- args[3]
-gtdb_db <- args[4]
-gg2_db <- args[5]
-minBoot_num <- as.numeric(args[6])
+minBoot_num <- as.numeric(args[3])
+nb_db <- args[4]
+db_to_prioritize <- args[5]
+ref_dbs <- args[6:length(args)]
 
-# Allow specifying which database to prioritize
-db_to_prioritize <- args[7]
-# If not specified, prioritize GreenGenes2
-if (is.na(db_to_prioritize)) {
-  db_to_prioritize <- "GG2"
+valid_dbs <- c("GG2", "GTDB", "Silva")
+if (!(nb_db %in% c("all", valid_dbs))) {
+  stop("Invalid nb_db (Must be one of all, GG2, GTDB or Silva)", call. = FALSE)
 }
-# Make sure db_to_prioritize is one of the three options
-if (!(db_to_prioritize %in% c("GG2", "GTDB", "Silva"))) {
+if (!(db_to_prioritize %in% valid_dbs)) {
   stop("Invalid (Typo?) database to prioritize (Must be either GG2, GTDB or Silva)", call. = FALSE)
+}
+if (nb_db == "all" && length(ref_dbs) != 3) {
+  stop("nb_db 'all' needs three reference databases (Silva, GTDB, GG2)", call. = FALSE)
+}
+if (nb_db != "all" && length(ref_dbs) != 1) {
+  stop("A single nb_db needs exactly one reference database", call. = FALSE)
 }
 
 seqs <- getSequences(seqs)
 otu_id <- names(seqs)
 
-# Assign with all three db
-silva_spec <- assignTaxonomy(seqs,
-  refFasta = silva_db, minBoot = minBoot_num,
-  multithread = threads, outputBootstraps = TRUE
-)
-# Convert to df to handle n=1
-silva_spec <- as.data.frame(silva_spec)
-colnames(silva_spec)[grepl("tax.", colnames(silva_spec))] <-
-  gsub("tax\\.(.*)", "\\1", colnames(silva_spec)[grepl("tax.", colnames(silva_spec))])
-buf <- data.frame("Assignment" = rep("Silva 138.1", nrow(silva_spec)))
-silva_spec <- cbind(silva_spec, buf)
-# Paste genus and species name to be species (Only if species is not NA)
-silva_spec[!is.na(silva_spec[, "Species"]), "Species"] <-
-  paste(silva_spec[!is.na(silva_spec[, "Species"]), "Genus"],
-    silva_spec[!is.na(silva_spec[, "Species"]), "Species"],
-    sep = " "
-  )
-write.table(data.frame("Feature ID" = otu_id, silva_spec), "silva_nb.tsv",
-  quote = FALSE,
-  sep = "\t", row.names = FALSE
-)
-
-gtdb_spec <- assignTaxonomy(seqs,
-  refFasta = gtdb_db, minBoot = minBoot_num,
-  multithread = threads, outputBootstraps = TRUE
-)
-gtdb_spec <- as.data.frame(gtdb_spec)
-colnames(gtdb_spec)[grepl("tax.", colnames(gtdb_spec))] <-
-  gsub("tax\\.(.*)", "\\1", colnames(gtdb_spec)[grepl("tax.", colnames(gtdb_spec))])
-# Rename species (remove the part in parentheses, GTDB has the exact strain of the species)
-gtdb_spec[, "Species"] <- gsub("(.*)\\(.*", "\\1", gtdb_spec[, "Species"])
-# Replace GTDB underscore with space
-gtdb_spec[, "Species"] <- gsub("_", "\\ ", gtdb_spec[, "Species"])
-buf <- data.frame("Assignment" = rep("GTDB r207", nrow(gtdb_spec)))
-gtdb_spec <- cbind(gtdb_spec, buf)
-write.table(data.frame("Feature ID" = otu_id, gtdb_spec), "gtdb_nb.tsv",
-  quote = FALSE,
-  sep = "\t", row.names = FALSE
-)
-
-gg2_spec <- assignTaxonomy(seqs,
-  refFasta = gg2_db, minBoot = minBoot_num,
-  multithread = threads, outputBootstraps = TRUE
-)
-gg2_spec <- as.data.frame(gg2_spec)
-tax_cols_gg2 <- colnames(gg2_spec)[grepl("tax.", colnames(gg2_spec))]
-# Remove everything until first underscore in tax column names
-for (col in tax_cols_gg2) {
-  gg2_spec[[col]] <- gsub("^.*__(.*)", "\\1", gg2_spec[[col]])
+# Strip the "tax." prefix that outputBootstraps = TRUE adds to the rank columns
+fix_rank_colnames <- function(df) {
+  is_tax <- grepl("^tax\\.", colnames(df))
+  colnames(df)[is_tax] <- gsub("^tax\\.(.*)", "\\1", colnames(df)[is_tax])
+  df
 }
 
-colnames(gg2_spec)[grepl("tax.", colnames(gg2_spec))] <-
-  gsub("tax\\.(.*)", "\\1", tax_cols_gg2)
-# Rename species
-buf <- data.frame("Assignment" = rep("GreenGenes2", nrow(gg2_spec)))
-gg2_spec <- cbind(gg2_spec, buf)
 # Paste genus and species name to be species (Only if species is not NA)
-gg2_spec[!is.na(gg2_spec[, "Species"]), "Species"] <-
-  paste(gg2_spec[!is.na(gg2_spec[, "Species"]), "Genus"],
-    gg2_spec[!is.na(gg2_spec[, "Species"]), "Species"],
-    sep = " "
+binomial_species <- function(df) {
+  has_species <- !is.na(df[, "Species"])
+  df[has_species, "Species"] <- paste(df[has_species, "Genus"], df[has_species, "Species"], sep = " ")
+  df
+}
+
+classify_silva <- function(ref) {
+  spec <- assignTaxonomy(seqs,
+    refFasta = ref, minBoot = minBoot_num,
+    multithread = threads, outputBootstraps = TRUE
   )
+  # Convert to df to handle n=1
+  spec <- fix_rank_colnames(as.data.frame(spec))
+  spec <- cbind(spec, data.frame("Assignment" = rep("Silva 138.2", nrow(spec))))
+  spec <- binomial_species(spec)
+  write.table(data.frame("Feature ID" = otu_id, spec), "silva_nb.tsv",
+    quote = FALSE, sep = "\t", row.names = FALSE
+  )
+  spec
+}
 
-write.table(data.frame("Feature ID" = otu_id, gg2_spec), "gg2_nb.tsv",
-  quote = FALSE,
-  sep = "\t", row.names = FALSE
-)
+classify_gtdb <- function(ref) {
+  spec <- assignTaxonomy(seqs,
+    refFasta = ref, minBoot = minBoot_num,
+    multithread = threads, outputBootstraps = TRUE
+  )
+  spec <- fix_rank_colnames(as.data.frame(spec))
+  # Rename species (remove the part in parentheses, GTDB has the exact strain of the species)
+  spec[, "Species"] <- gsub("(.*)\\(.*", "\\1", spec[, "Species"])
+  # Replace GTDB underscore with space
+  spec[, "Species"] <- gsub("_", "\\ ", spec[, "Species"])
+  spec <- cbind(spec, data.frame("Assignment" = rep("GTDB r220", nrow(spec))))
+  write.table(data.frame("Feature ID" = otu_id, spec), "gtdb_nb.tsv",
+    quote = FALSE, sep = "\t", row.names = FALSE
+  )
+  spec
+}
 
-# Iteratively join at species level and Genus level
-if (db_to_prioritize == "GTDB") {
-  final_spec <- gtdb_spec
-  final_spec[is.na(final_spec[, "Species"]), ] <-
-    gg2_spec[is.na(final_spec[, "Species"]), ]
-  final_spec[is.na(final_spec[, "Species"]), ] <-
-    silva_spec[is.na(final_spec[, "Species"]), ]
+classify_gg2 <- function(ref) {
+  spec <- assignTaxonomy(seqs,
+    refFasta = ref, minBoot = minBoot_num,
+    multithread = threads, outputBootstraps = TRUE
+  )
+  spec <- as.data.frame(spec)
+  # Remove the rank prefix (e.g. "g__") from the taxon names
+  for (col in colnames(spec)[grepl("^tax\\.", colnames(spec))]) {
+    spec[[col]] <- gsub("^.*__(.*)", "\\1", spec[[col]])
+  }
+  spec <- fix_rank_colnames(spec)
+  spec <- cbind(spec, data.frame("Assignment" = rep("GreenGenes2", nrow(spec))))
+  spec <- binomial_species(spec)
+  write.table(data.frame("Feature ID" = otu_id, spec), "gg2_nb.tsv",
+    quote = FALSE, sep = "\t", row.names = FALSE
+  )
+  spec
+}
 
-  final_spec[is.na(final_spec[, "Genus"]), ] <-
-    gtdb_spec[is.na(final_spec[, "Genus"]), ]
-  final_spec[is.na(final_spec[, "Genus"]), ] <-
-    gg2_spec[is.na(final_spec[, "Genus"]), ]
-  final_spec[is.na(final_spec[, "Genus"]), ] <-
-    silva_spec[is.na(final_spec[, "Genus"]), ]
-} else if (db_to_prioritize == "GG2") {
-  final_spec <- gg2_spec
-  final_spec[is.na(final_spec[, "Species"]), ] <-
-    gtdb_spec[is.na(final_spec[, "Species"]), ]
-  final_spec[is.na(final_spec[, "Species"]), ] <-
-    silva_spec[is.na(final_spec[, "Species"]), ]
+if (nb_db != "all") {
+  # Single database: keep its classification as is, one consistent nomenclature
+  final_spec <- switch(nb_db,
+    "Silva" = classify_silva(ref_dbs[1]),
+    "GTDB" = classify_gtdb(ref_dbs[1]),
+    "GG2" = classify_gg2(ref_dbs[1])
+  )
+} else {
+  silva_spec <- classify_silva(ref_dbs[1])
+  gtdb_spec <- classify_gtdb(ref_dbs[2])
+  gg2_spec <- classify_gg2(ref_dbs[3])
 
-  final_spec[is.na(final_spec[, "Genus"]), ] <-
-    gtdb_spec[is.na(final_spec[, "Genus"]), ]
-  final_spec[is.na(final_spec[, "Genus"]), ] <-
-    silva_spec[is.na(final_spec[, "Genus"]), ]
-} else if (db_to_prioritize == "Silva") {
-  final_spec <- silva_spec
-  final_spec[is.na(final_spec[, "Species"]), ] <-
-    gg2_spec[is.na(final_spec[, "Species"]), ]
-  final_spec[is.na(final_spec[, "Species"]), ] <-
-    gtdb_spec[is.na(final_spec[, "Species"]), ]
+  # Iteratively join at species level and Genus level
+  if (db_to_prioritize == "GTDB") {
+    final_spec <- gtdb_spec
+    final_spec[is.na(final_spec[, "Species"]), ] <-
+      gg2_spec[is.na(final_spec[, "Species"]), ]
+    final_spec[is.na(final_spec[, "Species"]), ] <-
+      silva_spec[is.na(final_spec[, "Species"]), ]
 
-  final_spec[is.na(final_spec[, "Genus"]), ] <-
-    gg2_spec[is.na(final_spec[, "Genus"]), ]
-  final_spec[is.na(final_spec[, "Genus"]), ] <-
-    gtdb_spec[is.na(final_spec[, "Genus"]), ]
+    final_spec[is.na(final_spec[, "Genus"]), ] <-
+      gtdb_spec[is.na(final_spec[, "Genus"]), ]
+    final_spec[is.na(final_spec[, "Genus"]), ] <-
+      gg2_spec[is.na(final_spec[, "Genus"]), ]
+    final_spec[is.na(final_spec[, "Genus"]), ] <-
+      silva_spec[is.na(final_spec[, "Genus"]), ]
+  } else if (db_to_prioritize == "GG2") {
+    final_spec <- gg2_spec
+    final_spec[is.na(final_spec[, "Species"]), ] <-
+      gtdb_spec[is.na(final_spec[, "Species"]), ]
+    final_spec[is.na(final_spec[, "Species"]), ] <-
+      silva_spec[is.na(final_spec[, "Species"]), ]
+
+    final_spec[is.na(final_spec[, "Genus"]), ] <-
+      gtdb_spec[is.na(final_spec[, "Genus"]), ]
+    final_spec[is.na(final_spec[, "Genus"]), ] <-
+      silva_spec[is.na(final_spec[, "Genus"]), ]
+  } else if (db_to_prioritize == "Silva") {
+    final_spec <- silva_spec
+    final_spec[is.na(final_spec[, "Species"]), ] <-
+      gg2_spec[is.na(final_spec[, "Species"]), ]
+    final_spec[is.na(final_spec[, "Species"]), ] <-
+      gtdb_spec[is.na(final_spec[, "Species"]), ]
+
+    final_spec[is.na(final_spec[, "Genus"]), ] <-
+      gg2_spec[is.na(final_spec[, "Genus"]), ]
+    final_spec[is.na(final_spec[, "Genus"]), ] <-
+      gtdb_spec[is.na(final_spec[, "Genus"]), ]
+  }
 }
 
 rownames(final_spec) <- otu_id

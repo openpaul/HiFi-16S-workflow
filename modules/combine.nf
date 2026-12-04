@@ -53,11 +53,11 @@ process export_combined {
     input:
     path grouped_table
     path asv_seq
-    path tax_vsearch
+    path taxonomy
 
     output:
-    path "vsearch_merged_freq_tax_combined.tsv", emit: freq_tax_tsv
-    path "feature-table-tax_vsearch_combined.biom", emit: biom_vsearch
+    path "${params.tax_source}_merged_freq_tax_combined.tsv", emit: freq_tax_tsv
+    path "feature-table-tax_${params.tax_source}_combined.biom", emit: biom
     path "merged_freq_tax_combined.qzv"
 
     script:
@@ -66,21 +66,21 @@ process export_combined {
         --o-transposed-feature-table transposed-asv.qza
 
     qiime metadata tabulate --m-input-file $asv_seq \
-        --m-input-file $tax_vsearch \
+        --m-input-file $taxonomy \
         --m-input-file transposed-asv.qza \
         --o-visualization merged_freq_tax_combined.qzv
 
     qiime tools export --input-path merged_freq_tax_combined.qzv \
         --output-path merged_freq_tax_tsv
-    mv merged_freq_tax_tsv/metadata.tsv vsearch_merged_freq_tax_combined.tsv
+    mv merged_freq_tax_tsv/metadata.tsv ${params.tax_source}_merged_freq_tax_combined.tsv
 
-    qiime tools export --input-path $tax_vsearch --output-path tax_export
+    qiime tools export --input-path $taxonomy --output-path tax_export
     qiime tools export --input-path $grouped_table --output-path asv_freq/
     sed 's/Feature ID/#OTUID/' tax_export/taxonomy.tsv | sed 's/Taxon/taxonomy/' | \
         sed 's/Consensus/confidence/' > biom-taxonomy.tsv
 
     biom add-metadata -i asv_freq/feature-table.biom \
-        -o feature-table-tax_vsearch_combined.biom \
+        -o feature-table-tax_${params.tax_source}_combined.biom \
         --observation-metadata-fp biom-taxonomy.tsv \
         --sc-separated taxonomy
     """

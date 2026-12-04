@@ -58,10 +58,9 @@ process dada2_assignTax {
     path asv_seq_fasta
     path asv_seq
     path asv_freq
-    path silva_db
-    path gtdb_db
-    path refseq_db
+    path nb_ref_dbs
     path assign_script
+    val(nb_db)
     val(db_to_prioritize)
 
     output:
@@ -69,13 +68,11 @@ process dada2_assignTax {
     path "best_taxonomy.tsv", emit: best_nb_tax
     path "best_taxonomy_withDB.tsv"
     path "best_tax_merged_freq_tax.tsv", emit: best_nb_tax_tsv
-    path "silva_nb.tsv"
-    path "gtdb_nb.tsv"
-    path "gg2_nb.tsv"
+    path "*_nb.tsv"
 
     script:
     """
-    Rscript --vanilla $assign_script $asv_seq_fasta $task.cpus $silva_db $gtdb_db $refseq_db 80 $db_to_prioritize
+    Rscript --vanilla $assign_script $asv_seq_fasta $task.cpus 80 $nb_db $db_to_prioritize $nb_ref_dbs
 
     qiime feature-table transpose --i-table $asv_freq \
         --o-transposed-feature-table transposed-asv.qza
