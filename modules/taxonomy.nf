@@ -156,3 +156,75 @@ process export_biom_skip_nb {
         --sc-separated taxonomy
     """
 }
+process organelle_filter {
+    conda (params.enable_conda ? "$projectDir/env/qiime2-amplicon-2024.10-py310-ubuntu-conda.yml" : null)
+    container "quay.io/qiime2/amplicon@sha256:4038fd785bf4e76ddd6ec7a7f57abe94cdca6c5cd0a93d0924971a74eabd7cf2"
+    publishDir "$params.outdir/organelle_filter", mode: params.publish_dir_mode
+    cpus params.vsearch_cpu
+
+    input:
+    path asv_freq
+    path asv_seq
+    path asv_seq_fasta
+    path silva_db
+    path flag_script
+
+    output:
+    path "table_no_organelles.qza", emit: asv_freq
+    path "rep_no_organelles.qza", emit: asv_seq
+    path "ASV_no_organelles.fasta", emit: asv_seq_fasta
+    path "organelle_ids.tsv"
+    path "organelle_reads_per_sample.tsv"
+    path "silva_organelle_nb.tsv"
+    path "organelle_summary.txt"
+
+    script:
+    """
+    Rscript --vanilla $flag_script $asv_seq_fasta $task.cpus $silva_db 80 > organelle_summary.txt
+    cat organelle_summary.txt
+
+    if [ \$(tail -n +2 organelle_ids.tsv | wc -l) -gt 0 ]
+    then
+        qiime feature-table filter-features --i-table $asv_freq \
+            --m-metadata-file organelle_ids.tsv \
+            --p-exclude-ids \
+            --p-filter-empty-samples \
+            --o-filtered-table table_no_organelles.qza
+        qiime feature-table filter-features --i-table $asv_freq \
+            --m-metadata-file organelle_ids.tsv \
+            --o-filtered-table table_organelles.qza
+        qiime tools export --input-path table_organelles.qza --output-path organelle_table
+        biom convert -i organelle_table/feature-table.biom -o organelle_table.tsv --to-tsv
+    else
+        cp $asv_freq table_no_organelles.qza
+        : > organelle_table.tsv
+    fi
+
+    qiime feature-table filter-seqs --i-data $asv_seq \
+        --i-table table_no_organelles.qza \
+        --o-filtered-data rep_no_organelles.qza
+    qiime tools export --input-path rep_no_organelles.qza --output-path rep_export
+    mv rep_export/dna-sequences.fasta ASV_no_organelles.fasta
+
+    # Reads per sample before filtering and assigned to organelles
+    qiime tools export --input-path $asv_freq --output-path all_table
+    biom convert -i all_table/feature-table.biom -o all_table.tsv --to-tsv
+    awk -F'\\t' '
+        FNR == 1 { next }
+        FNR == 2 {
+            for (i = 2; i <= NF; i++) {
+                name[FILENAME, i] = \$i
+                if (FILENAME == "all_table.tsv") samples[++n] = \$i
+            }
+            next
+        }
+        { for (i = 2; i <= NF; i++) sum[FILENAME, name[FILENAME, i]] += \$i }
+        END {
+            print "sample\\ttotal_reads\\torganelle_reads\\torganelle_fraction"
+            for (j = 1; j <= n; j++) {
+                s = samples[j]; t = sum["all_table.tsv", s]; o = sum["organelle_table.tsv", s] + 0
+                printf "%s\\t%d\\t%d\\t%.4f\\n", s, t, o, (t > 0 ? o / t : 0)
+            }
+        }' all_table.tsv organelle_table.tsv > organelle_reads_per_sample.tsv
+    """
+}
