@@ -46,6 +46,17 @@ if (!(params.merge_overlap_method in valid_overlap_methods)) {
             "Choose from: ${valid_overlap_methods.join(', ')}."
 }
 
+// Naive Bayes reference database(s): all three (merged), or a single one
+nb_db_paths = [Silva: params.silva_db, GTDB: params.gtdb_db, GG2: params.gg2_db]
+if (params.nb_db == 'all') {
+    // Order matters: dada2_assign_tax.R expects Silva, GTDB, GG2
+    nb_ref_dbs = [file(params.silva_db), file(params.gtdb_db), file(params.gg2_db)]
+} else if (nb_db_paths.containsKey(params.nb_db)) {
+    nb_ref_dbs = [file(nb_db_paths[params.nb_db])]
+} else {
+    exit 1, "Invalid --nb_db '${params.nb_db}'. Choose from: all, ${nb_db_paths.keySet().join(', ')}."
+}
+
 // Dynamic parameter settings based on input
 if (params.input) {
     n_sample = file(params.input).countLines() - 1
@@ -102,7 +113,8 @@ log_text = """
     SILVA database for Naive Bayes classifier: $params.silva_db
     GTDB database for Naive Bayes classifier: $params.gtdb_db
     GreenGenes2 database for Naive Bayes classifier: $params.gg2_db
-    Database to prioritize for Naive Bayes classifier: $params.db_to_prioritize
+    Naive Bayes database(s) to use: $params.nb_db
+    Database to prioritize for Naive Bayes classifier (only with --nb_db all): $params.db_to_prioritize
     VSEARCH maxreject: $params.maxreject
     VSEARCH maxaccept: $params.maxaccept
     VSEARCH perc-identity: $params.vsearch_identity
@@ -225,9 +237,9 @@ workflow pb16S {
             nb_tax = []
             biom_file = export_biom_skip_nb.out.biom_vsearch
         } else {
-            dada2_assignTax(filter_dada2.out.asv_seq_fasta, filter_dada2.out.asv_seq, 
-                          filter_dada2.out.asv_freq, params.silva_db, params.gtdb_db, 
-                          params.gg2_db, params.dadaAssign_script, params.db_to_prioritize)
+            dada2_assignTax(filter_dada2.out.asv_seq_fasta, filter_dada2.out.asv_seq,
+                          filter_dada2.out.asv_freq, nb_ref_dbs, params.dadaAssign_script,
+                          params.nb_db, params.db_to_prioritize)
             export_biom(filter_dada2.out.asv_freq, dada2_assignTax.out.best_nb_tax, 
                        class_tax.out.tax_tsv)
             barplot(filter_dada2.out.asv_freq, class_tax.out.tax_vsearch, 
