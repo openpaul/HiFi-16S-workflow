@@ -12,19 +12,19 @@ process make_phyloseq {
 
     input:
     path asv_freq
-    path tax_vsearch
+    path taxonomy
     path rooted_tree
     path metadata
     path phyloseq_script
 
     output:
-    path "physeq_vsearch.rds", emit: phyloseq_rds
+    path "physeq_${params.tax_source}.rds", emit: phyloseq_rds
 
     script:
     """
     mkdir -p phyloseq_inputs
     qiime tools export --input-path $asv_freq --output-path phyloseq_inputs/table
-    qiime tools export --input-path $tax_vsearch --output-path phyloseq_inputs/taxonomy
+    qiime tools export --input-path $taxonomy --output-path phyloseq_inputs/taxonomy
     qiime tools export --input-path $rooted_tree --output-path phyloseq_inputs/tree
 
     Rscript --vanilla $phyloseq_script \
@@ -32,7 +32,7 @@ process make_phyloseq {
         --taxonomy phyloseq_inputs/taxonomy/taxonomy.tsv \
         --tree phyloseq_inputs/tree/tree.nwk \
         --metadata $metadata \
-        --output physeq_vsearch.rds
+        --output physeq_${params.tax_source}.rds
     """
 }
 
@@ -44,7 +44,7 @@ process make_phyloseq_combined {
 
     input:
     path asv_freq
-    path tax_vsearch
+    path taxonomy
     path rooted_tree
     path metadata
     path phyloseq_script
@@ -56,7 +56,7 @@ process make_phyloseq_combined {
     """
     mkdir -p phyloseq_inputs
     qiime tools export --input-path $asv_freq --output-path phyloseq_inputs/table
-    qiime tools export --input-path $tax_vsearch --output-path phyloseq_inputs/taxonomy
+    qiime tools export --input-path $taxonomy --output-path phyloseq_inputs/taxonomy
     qiime tools export --input-path $rooted_tree --output-path phyloseq_inputs/tree
 
     Rscript --vanilla $phyloseq_script \

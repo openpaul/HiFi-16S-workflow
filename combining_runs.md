@@ -80,15 +80,15 @@ The normal per-library outputs are unchanged. In addition:
 - `results/combined/`
   - `dada2-ccs_table_combined.qza`: ASV counts summed per `subject`.
   - `metadata_combined.tsv`: metadata matching the combined table.
-  - `vsearch_merged_freq_tax_combined.tsv`: ASV sequence, taxonomy and combined
+  - `vsearch_merged_freq_tax_combined.tsv` (`nb_...` with `--tax_source nb`): ASV sequence, taxonomy and combined
     counts per sample.
-  - `feature-table-tax_vsearch_combined.biom`: combined table with taxonomy,
+  - `feature-table-tax_vsearch_combined.biom` (`..._nb_combined.biom` with `--tax_source nb`): combined table with taxonomy,
     suitable for `phyloseq`/`qiime2R`.
   - `physeq_combined.rds`: `phyloseq` object with the combined ASV table,
-    VSEARCH taxonomy, rooted tree and combined metadata. Load it in R with
+    VSEARCH taxonomy (or Naive-Bayes with `--tax_source nb`), rooted tree and combined metadata. Load it in R with
     `readRDS()`.
   - `merged_freq_tax_combined.qzv`: interactive table.
-  - `taxonomy_barplot_vsearch_combined.qzv`: taxonomy barplot for the combined
+  - `taxonomy_barplot_vsearch_combined.qzv` (`..._nb_combined.qzv` with `--tax_source nb`): taxonomy barplot for the combined
     samples.
   - `combining_summary.txt`: metadata columns dropped because they differed
     between libraries of the same subject.
@@ -101,7 +101,8 @@ library-level. Use it to check per-run yield and ASV recovery, then use
 `results/combined` for biological interpretation.
 
 A `phyloseq` object for the per-library table is also written to
-`results/physeq_vsearch.rds`, using the same VSEARCH taxonomy and rooted tree.
+`results/physeq_vsearch.rds` (`results/physeq_nb.rds` with `--tax_source nb`), using
+the same taxonomy and rooted tree.
 
 ## Checking that the runs agree
 

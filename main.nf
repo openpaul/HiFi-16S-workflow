@@ -46,6 +46,14 @@ if (!(params.merge_overlap_method in valid_overlap_methods)) {
             "Choose from: ${valid_overlap_methods.join(', ')}."
 }
 
+// Taxonomy feeding phyloseq and the combined-sample outputs
+if (!(params.tax_source in ['vsearch', 'nb'])) {
+    exit 1, "Invalid --tax_source '${params.tax_source}'. Choose from: vsearch, nb."
+}
+if (params.tax_source == 'nb' && params.skip_nb) {
+    exit 1, "--tax_source nb needs Naive Bayes classification; remove --skip_nb."
+}
+
 // Naive Bayes reference database(s): all three (merged), or a single one
 nb_db_paths = [Silva: params.silva_db, GTDB: params.gtdb_db, GG2: params.gg2_db]
 if (params.nb_db == 'all') {
@@ -114,6 +122,7 @@ log_text = """
     GTDB database for Naive Bayes classifier: $params.gtdb_db
     GreenGenes2 database for Naive Bayes classifier: $params.gg2_db
     Naive Bayes database(s) to use: $params.nb_db
+    Taxonomy used for phyloseq and combined outputs: $params.tax_source
     Database to prioritize for Naive Bayes classifier (only with --nb_db all): $params.db_to_prioritize
     VSEARCH maxreject: $params.maxreject
     VSEARCH maxaccept: $params.maxaccept
@@ -247,11 +256,14 @@ workflow pb16S {
             barplot_nb(filter_dada2.out.asv_freq, dada2_assignTax.out.best_nb_tax_qza, 
                       metadata_file, "taxonomy_barplot_nb.qzv")
             nb_tax = dada2_assignTax.out.best_nb_tax_tsv
-            biom_file = export_biom.out.biom_vsearch
+            biom_file = params.tax_source == "nb" ? export_biom.out.biom : export_biom.out.biom_vsearch
         }
 
+        // Taxonomy used for phyloseq and the combined-sample outputs (--tax_source)
+        tax_main = params.tax_source == "nb" ? dada2_assignTax.out.best_nb_tax_qza : class_tax.out.tax_vsearch
+
         // Build a phyloseq object for the per-library analysis
-        make_phyloseq(filter_dada2.out.asv_freq, class_tax.out.tax_vsearch,
+        make_phyloseq(filter_dada2.out.asv_freq, tax_main,
                       qiime2_phylogeny_diversity.out.qiime2_tree_qza,
                       metadata_file, params.make_phyloseq_script)
 
@@ -260,12 +272,12 @@ workflow pb16S {
             combine_runs(filter_dada2.out.asv_freq, metadata_file,
                          params.combine_metadata_script, params.group_samples_by)
             export_combined(combine_runs.out.grouped_table,
-                            filter_dada2.out.asv_seq, class_tax.out.tax_vsearch)
-            barplot_combined(combine_runs.out.grouped_table, class_tax.out.tax_vsearch,
+                            filter_dada2.out.asv_seq, tax_main)
+            barplot_combined(combine_runs.out.grouped_table, tax_main,
                              combine_runs.out.grouped_metadata,
-                             "taxonomy_barplot_vsearch_combined.qzv")
+                             "taxonomy_barplot_${params.tax_source}_combined.qzv")
             make_phyloseq_combined(combine_runs.out.grouped_table,
-                                   class_tax.out.tax_vsearch,
+                                   tax_main,
                                    qiime2_phylogeny_diversity.out.qiime2_tree_qza,
                                    combine_runs.out.grouped_metadata,
                                    params.make_phyloseq_script)

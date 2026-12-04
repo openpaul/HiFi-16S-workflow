@@ -8,6 +8,8 @@
   `qiime feature-table merge`.
 - Added `--nb_db` (default `all`) to run Naive-Bayes classification against a single
   database (`Silva`, `GTDB` or `GG2`) instead of merging all three.
+- Added `--tax_source` (default `vsearch`) to choose whether the phyloseq objects,
+  the combined-sample outputs and PICRUSt2 use the VSEARCH or the Naive-Bayes taxonomy.
 - Fixed a typo in the `filter_dada2` branch that uses only `--p-min-frequency`.
 
 # v0.9 changelog
