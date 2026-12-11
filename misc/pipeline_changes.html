@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HiFi-16S-workflow: where we changed the pipeline</title>
+<style>
+  :root { --teal:#139a9b; --mag:#d6157f; --ora:#e8590c; --oraf:#fff1e6; --ink:#2b2b2b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; color:var(--ink); background:#fff; }
+  header { display:flex; align-items:center; gap:24px; padding:14px 28px 0; flex-wrap:wrap; }
+  h1 { font-size:22px; margin:0; font-weight:700; }
+  h1 span { color:var(--ora); }
+  .legend { display:flex; gap:18px; font-size:14px; align-items:center; }
+  .sw { display:inline-block; width:22px; height:14px; vertical-align:middle; margin-right:6px; border:2px solid var(--teal); }
+  .sw.new { border-color:var(--ora); background:var(--oraf); }
+  .dot { display:inline-block; width:18px; height:18px; border-radius:50%; background:var(--ora); color:#fff;
+         font-size:11px; font-weight:700; text-align:center; line-height:18px; margin-right:6px; vertical-align:middle; }
+  button { margin-left:auto; font:inherit; font-size:14px; padding:6px 14px; border:2px solid var(--ora);
+           background:#fff; color:var(--ora); border-radius:6px; cursor:pointer; }
+  button:hover { background:var(--oraf); }
+  .slide { height:calc(100vh - 56px); min-height:540px; display:flex; justify-content:center; padding:4px 16px 12px; }
+  svg { width:100%; height:100%; }
+  svg text { font-family: Arial, Helvetica, sans-serif; }
+  .t { font-size:19px; fill:var(--ink); }
+  .m { fill:var(--mag); font-weight:700; }
+  .tl { fill:var(--teal); }
+  .o { fill:var(--ora); }
+  .ob { fill:var(--ora); font-weight:700; }
+  .s { font-size:16px; }
+  .xs { font-size:14px; }
+  .tool { font-family: "DejaVu Sans Mono", Menlo, Consolas, monospace !important; font-size:18px; font-weight:700; fill:var(--teal); }
+  .tool.o { fill:var(--ora); }
+  .box { fill:#fff; stroke:var(--teal); stroke-width:2.5; }
+  .box.newb { fill:var(--oraf); stroke:var(--ora); stroke-width:3; }
+  .ln { fill:none; stroke:var(--teal); stroke-width:2.5; }
+  .ln.o { stroke:var(--ora); stroke-width:3; }
+  .ln.d { stroke-dasharray:7 5; }
+  .badge circle { fill:var(--ora); }
+  .badge text { fill:#fff; font-size:15px; font-weight:700; text-anchor:middle; }
+  .orig { display:none; }
+  body.original .new, body.original .mod, body.original .badge { display:none; }
+  body.original .orig { display:inline; }
+  .notes { max-width:1180px; margin:0 auto; padding:32px 28px 60px; }
+  .notes h2 { font-size:20px; margin:0 0 16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; }
+  .card { border:2px solid #f3c8ad; border-radius:8px; padding:12px 14px; font-size:14px; line-height:1.45; }
+  .card h3 { font-size:15px; margin:0 0 6px; display:flex; align-items:center; }
+  code { font-family: Menlo, Consolas, monospace; font-size:12.5px; background:#f4f4f4; padding:1px 4px; border-radius:3px; }
+  .foot { font-size:12.5px; color:#777; margin-top:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HiFi-16S-workflow <span>— where we changed the pipeline</span></h1>
+  <div class="legend">
+    <span><span class="sw"></span>original PacBio step</span>
+    <span class="new"><span class="sw new"></span>new step</span>
+    <span class="new"><span class="dot">n</span>modified / see notes</span>
+  </div>
+  <button id="tog" title="Shortcut: O">Show original</button>
+</header>
+
+<div class="slide">
+<svg viewBox="0 -100 1600 1060" preserveAspectRatio="xMidYMid meet" role="img"
+     aria-label="Pipeline flowchart annotated with our changes">
+  <defs>
+    <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#139a9b"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#e8590c"/></marker>
+  </defs>
+
+  <!-- ===== connectors (drawn first, under boxes) ===== -->
+  <g>
+    <path class="ln" d="M340,116 H398" marker-end="url(#at)"/>
+    <path class="ln" d="M760,116 H818" marker-end="url(#at)"/>
+    <path class="ln" d="M980,172 V228" marker-end="url(#at)"/>
+    <path class="ln" d="M820,286 H762" marker-end="url(#at)"/>
+    <path class="ln" d="M400,286 H342" marker-end="url(#at)"/>
+    <!-- original: filter straight to taxonomy, rarefaction off that line -->
+    <g class="orig">
+      <path class="ln" d="M580,342 V538" marker-end="url(#at)"/>
+      <path class="ln" d="M580,445 H342" marker-end="url(#at)"/>
+    </g>
+    <!-- modified: through organelle filter -->
+    <g class="new">
+      <path class="ln" d="M580,342 V398" marker-end="url(#at)"/>
+      <path class="ln" d="M400,445 H342" marker-end="url(#at)"/>
+      <path class="ln" d="M580,490 V538" marker-end="url(#at)"/>
+      <path class="ln o" d="M760,445 H1208" marker-end="url(#ao)"/>
+      <text class="o xs" x="985" y="436" text-anchor="middle">filtered ASV table (all libraries)</text>
+      <path class="ln o" d="M1385,500 V538" marker-end="url(#ao)"/>
+      <path class="ln o d" d="M1140,756 H1180 V650 H1208" marker-end="url(#ao)"/>
+      <text class="o xs" x="1174" y="640" text-anchor="end">rooted tree</text>
+      <path class="ln o" d="M980,812 V858" marker-end="url(#ao)"/>
+      <path class="ln o" d="M1140,900 H1208" marker-end="url(#ao)"/>
+    </g>
+    <path class="ln" d="M760,596 H818" marker-end="url(#at)"/>
+    <path class="ln" d="M400,620 H190 V698" marker-end="url(#at)"/>
+    <path class="ln" d="M580,652 V676 H980 V698" marker-end="url(#at)"/>
+    <path class="ln" d="M580,652 V858" marker-end="url(#at)"/>
+    <path class="ln" d="M820,780 H700 V858" marker-end="url(#at)"/>
+  </g>
+
+  <!-- ===== Row 0: external host removal ===== -->
+  <g class="new">
+    <text class="tool o" x="40" y="-78">hostile</text>
+    <rect class="box newb" x="40" y="-70" width="300" height="80" style="stroke-dasharray:9 6"/>
+    <text class="t ob" x="56" y="-42">Host read removal</text>
+    <text class="t s" x="56" y="-18">external, before the pipeline</text>
+    <text class="t s" x="56" y="2">→ host-depleted HiFi FASTQ</text>
+    <g class="badge"><circle cx="340" cy="-70" r="15"/><text x="340" y="-65">0</text></g>
+    <path class="ln o" d="M190,10 V58" marker-end="url(#ao)"/>
+    <text class="o xs" x="360" y="-30">run outside Nextflow on every library's reads</text>
+  </g>
+
+  <!-- ===== Row 1 ===== -->
+  <rect class="box" x="40" y="60" width="300" height="112"/>
+  <text class="t" x="56" y="90"><tspan class="m">Input</tspan> HiFi FASTQ</text>
+  <text class="t" x="56" y="114">Samples file</text>
+  <text class="t" x="56" y="138">Samples metadata</text>
+  <text class="t s mod o" x="56" y="162">+ pool = run, + subject column</text>
+  <g class="badge"><circle cx="340" cy="60" r="15"/><text x="340" y="65">1</text></g>
+
+  <text class="tool" x="760" y="50" text-anchor="end">seqkit + csvtk</text>
+  <rect class="box" x="400" y="60" width="360" height="112"/>
+  <text class="t m" x="416" y="92">Reads QC</text>
+  <text class="t" x="416" y="118">User QV cut-off (<tspan class="tl">Q20 default</tspan>)</text>
+  <text class="t" x="416" y="144">Reads quality distribution (report)</text>
+
+  <text class="tool" x="1140" y="50" text-anchor="end">cutadapt</text>
+  <rect class="box" x="820" y="60" width="320" height="112"/>
+  <text class="t m" x="836" y="122">Trim and orientate primers</text>
+
+  <!-- ===== Row 2 ===== -->
+  <text class="tool" x="340" y="220" text-anchor="end">csvtk + script</text>
+  <rect class="box" x="40" y="230" width="300" height="112"/>
+  <text class="t" x="56" y="292">Collect DADA2 <tspan class="m">denoise stats</tspan></text>
+
+  <rect class="box" x="400" y="230" width="360" height="112"/>
+  <text class="t" x="416" y="262"><tspan class="m">Filter</tspan> minimum frequency and</text>
+  <text class="t" x="416" y="288">samples (user cut-off)</text>
+  <text class="t tl" x="416" y="314">Default 5 reads, 1 sample</text>
+
+  <text class="tool" x="1140" y="220" text-anchor="end">QIIME 2</text>
+  <rect class="box" x="820" y="230" width="320" height="112"/>
+  <text class="t" x="836" y="262"><tspan class="m">Denoising</tspan> into ASVs with <tspan class="m">DADA2</tspan></text>
+  <text class="t s mod o" x="836" y="290">one pool per run → own error model</text>
+  <text class="t s mod o" x="836" y="314">merge pools: --merge_overlap_method</text>
+  <g class="badge"><circle cx="1140" cy="230" r="15"/><text x="1140" y="235">2</text></g>
+
+  <!-- ===== Row 3 ===== -->
+  <text class="tool" x="40" y="392">QIIME 2</text>
+  <rect class="box" x="40" y="400" width="300" height="90"/>
+  <text class="t m" x="56" y="452">Rarefaction curve</text>
+
+  <g class="new">
+    <text class="tool o" x="760" y="392" text-anchor="end">--organelle_filter</text>
+    <rect class="box newb" x="400" y="400" width="360" height="90"/>
+    <text class="t ob" x="416" y="428">Organelle filter</text>
+    <text class="t s" x="416" y="453">drop chloroplast, mitochondria and</text>
+    <text class="t s" x="416" y="475">eukaryote ASVs (SILVA Naïve-Bayes)</text>
+    <g class="badge"><circle cx="760" cy="400" r="15"/><text x="760" y="405">3</text></g>
+
+    <text class="tool o" x="1210" y="392">--group_samples_by</text>
+    <rect class="box newb" x="1210" y="400" width="350" height="100"/>
+    <text class="t ob" x="1226" y="428">Combine libraries → sample</text>
+    <text class="t s" x="1226" y="453">sum ASV counts per biological sample</text>
+    <text class="t s" x="1226" y="475">(feature-table group, mode sum);</text>
+    <g class="badge"><circle cx="1560" cy="400" r="15"/><text x="1560" y="405">5</text></g>
+  </g>
+
+  <!-- ===== Row 4 ===== -->
+  <text class="tool" x="760" y="532" text-anchor="end">QIIME 2 + DADA2</text>
+  <rect class="box" x="400" y="540" width="360" height="112"/>
+  <text class="t m" x="416" y="568">Taxonomy classification</text>
+  <text class="t" x="416" y="593">VSEARCH and Naïve-Bayes</text>
+  <text class="t s mod o" x="416" y="617">--nb_db: one database or all three</text>
+  <text class="t s mod o" x="416" y="639">--tax_source: vsearch | nb downstream</text>
+  <g class="badge"><circle cx="760" cy="540" r="15"/><text x="760" y="545">4</text></g>
+
+  <text class="tool" x="1140" y="552" text-anchor="end">QIIME 2</text>
+  <rect class="box" x="820" y="561" width="320" height="70"/>
+  <text class="t" x="836" y="603">Export to <tspan class="m">biom</tspan></text>
+
+  <g class="new">
+    <text class="tool o" x="1560" y="532" text-anchor="end">results/combined/</text>
+    <rect class="box newb" x="1210" y="540" width="350" height="220"/>
+    <text class="t ob" x="1226" y="570">Combined outputs</text>
+    <text class="t s" x="1226" y="598">• summed feature table + BIOM</text>
+    <text class="t s" x="1226" y="623">• alpha / beta diversity (shared tree)</text>
+    <text class="t s" x="1226" y="648">• taxonomy barplot</text>
+    <text class="t s" x="1226" y="673">• physeq_combined.rds</text>
+    <text class="t s" x="1226" y="698">• combined metadata (varying</text>
+    <text class="t s" x="1240" y="720">columns dropped) + summary</text>
+  </g>
+
+  <!-- ===== Row 5 ===== -->
+  <text class="tool" x="40" y="692">QIIME 2</text>
+  <rect class="box" x="40" y="700" width="300" height="90"/>
+  <text class="t" x="56" y="736">Taxonomy</text>
+  <text class="t m" x="56" y="762">Krona and barplot</text>
+
+  <text class="tool" x="1140" y="692" text-anchor="end">QIIME 2</text>
+  <rect class="box" x="820" y="700" width="320" height="112"/>
+  <text class="t" x="836" y="728"><tspan class="m">Phylogenetic</tspan> tree and</text>
+  <text class="t" x="836" y="752"><tspan class="m">diversity</tspan> metrics</text>
+  <text class="t" x="836" y="776">Auto depth covering <tspan class="tl">&gt;80%</tspan></text>
+  <text class="t" x="836" y="800">samples, or user cut-off</text>
+
+  <!-- ===== Row 6 ===== -->
+  <text class="tool" x="400" y="852">R script</text>
+  <rect class="box" x="400" y="860" width="360" height="80"/>
+  <text class="t m" x="416" y="907">HTML report and visualization</text>
+
+  <g class="new">
+    <text class="tool o" x="1140" y="852" text-anchor="end">R script</text>
+    <rect class="box newb" x="820" y="860" width="320" height="80"/>
+    <text class="t ob" x="836" y="887">phyloseq export</text>
+    <text class="t s" x="836" y="910">physeq_&lt;tax_source&gt;.rds</text>
+    <text class="t s" x="836" y="930">clean rank labels, junk → NA</text>
+    <g class="badge"><circle cx="1140" cy="860" r="15"/><text x="1140" y="865">6</text></g>
+
+    <text class="tool o" x="1560" y="852" text-anchor="end">Jupyter (R)</text>
+    <rect class="box newb" x="1210" y="860" width="350" height="80"/>
+    <text class="t ob" x="1226" y="887">Run agreement check</text>
+    <text class="t s" x="1226" y="910">ASV overlap, within vs between</text>
+    <text class="t s" x="1226" y="930">sample distances, Mantel, PCoA</text>
+    <g class="badge"><circle cx="1560" cy="860" r="15"/><text x="1560" y="865">7</text></g>
+  </g>
+</svg>
+</div>
+
+<section class="notes">
+  <h2>What changed, and why</h2>
+  <p style="margin:-8px 0 18px;font-size:14px;color:#555">
+    Same tissue sample, one DNA extraction, two library preps six months apart.
+    Goal: one profile per biological sample without hiding a possible run effect.
+  </p>
+  <div class="grid">
+    <div class="card"><h3><span class="dot">0</span>Host read removal (external)</h3>
+      Before the pipeline, every library's HiFi reads were run through
+      <code>hostile</code> to remove host reads. The pipeline input is the host-depleted FASTQ;
+      the pipeline itself is unchanged here.</div>
+    <div class="card"><h3><span class="dot">1</span>Metadata layout</h3>
+      One row per <b>library</b> (e.g. <code>sample1_PB334</code>, <code>sample1_PB479</code>).
+      <code>pool</code> = sequencing run, new column (e.g. <code>subject</code>) = biological sample.</div>
+    <div class="card"><h3><span class="dot">2</span>Denoise per run, then merge</h3>
+      DADA2 learns one error model per run, so each run is its own pool.
+      Pools are merged with <code>qiime feature-table merge</code>;
+      <code>--merge_overlap_method</code> fixed (old default was invalid) and validated before the long steps.
+      Identical sequences → same ASV ID (md5), so shared ASVs collapse.</div>
+    <div class="card"><h3><span class="dot">3</span>Organelle filter <small style="font-weight:400">(optional)</small></h3>
+      <code>--organelle_filter</code>: classify ASVs against SILVA and drop chloroplast,
+      mitochondria and Eukaryota right after ASV filtering, so every downstream step uses the clean table.
+      Removed ASVs and reads per sample in <code>results/organelle_filter</code>.</div>
+    <div class="card"><h3><span class="dot">4</span>Taxonomy choices</h3>
+      <code>--nb_db Silva|GTDB|GG2|all</code> runs Naïve-Bayes against one database
+      (no mixed nomenclature). <code>--tax_source vsearch|nb</code> picks which taxonomy
+      feeds phyloseq, PICRUSt2 and the combined outputs.</div>
+    <div class="card"><h3><span class="dot">5</span>Combine libraries → sample</h3>
+      <code>--group_samples_by subject</code> sums the filtered ASV table per biological sample
+      (<code>feature-table group</code>, mode sum). <code>combine_metadata.py</code> keeps columns
+      constant within a sample and drops the rest. Diversity, BIOM, barplot and phyloseq are
+      rerun on the combined table in <code>results/combined/</code>; per-library outputs stay.</div>
+    <div class="card"><h3><span class="dot">6</span>phyloseq export</h3>
+      <code>make_phyloseq.R</code> builds per-library and combined phyloseq objects
+      (table + taxonomy + rooted tree + metadata). Rank prefixes stripped; uninformative labels
+      (“uncultured bacterium”, “Unassigned”, …) become NA.</div>
+    <div class="card"><h3><span class="dot">7</span>Run agreement check</h3>
+      <code>run_agreement.ipynb</code> on the per-library object: yield and richness per run,
+      ASV overlap between libraries of a sample, within- vs between-sample beta distances,
+      Mantel test and PCoA with libraries of a sample joined.</div>
+  </div>
+  <p class="foot">Base: PacificBiosciences/HiFi-16S-workflow (flowchart from misc/pipeline_workflow.png).
+     Press <b>O</b> or the button to toggle the original view.</p>
+</section>
+
+<script>
+  const btn = document.getElementById('tog');
+  function toggle() {
+    const on = document.body.classList.toggle('original');
+    btn.textContent = on ? 'Show our changes' : 'Show original';
+  }
+  btn.addEventListener('click', toggle);
+  document.addEventListener('keydown', e => { if (e.key === 'o' || e.key === 'O') toggle(); });
+</script>
+</body>
+</html>
