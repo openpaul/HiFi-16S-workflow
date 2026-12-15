@@ -284,7 +284,8 @@ workflow pb16S {
         // Build a phyloseq object for the per-library analysis
         make_phyloseq(asv_freq_final, tax_main,
                       qiime2_phylogeny_diversity.out.qiime2_tree_qza,
-                      metadata_file, params.make_phyloseq_script)
+                      metadata_file, asv_nearest_neighbor.out.nn_tsv,
+                      params.make_phyloseq_script)
 
         // Combine libraries from the same biological sample
         if (params.group_samples_by) {
@@ -299,6 +300,7 @@ workflow pb16S {
                                    tax_main,
                                    qiime2_phylogeny_diversity.out.qiime2_tree_qza,
                                    combine_runs.out.grouped_metadata,
+                                   asv_nearest_neighbor.out.nn_tsv,
                                    params.make_phyloseq_script)
 
             if (params.rarefaction_depth > 0) {

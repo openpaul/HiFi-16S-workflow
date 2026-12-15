@@ -15,6 +15,7 @@ process make_phyloseq {
     path taxonomy
     path rooted_tree
     path metadata
+    path nearest_neighbor
     path phyloseq_script
 
     output:
@@ -32,6 +33,7 @@ process make_phyloseq {
         --taxonomy phyloseq_inputs/taxonomy/taxonomy.tsv \
         --tree phyloseq_inputs/tree/tree.nwk \
         --metadata $metadata \
+        --nearest-neighbor $nearest_neighbor \
         --output physeq_${params.tax_source}.rds
     """
 }
@@ -47,6 +49,7 @@ process make_phyloseq_combined {
     path taxonomy
     path rooted_tree
     path metadata
+    path nearest_neighbor
     path phyloseq_script
 
     output:
@@ -64,6 +67,7 @@ process make_phyloseq_combined {
         --taxonomy phyloseq_inputs/taxonomy/taxonomy.tsv \
         --tree phyloseq_inputs/tree/tree.nwk \
         --metadata $metadata \
+        --nearest-neighbor $nearest_neighbor \
         --output physeq_combined.rds
     """
 }

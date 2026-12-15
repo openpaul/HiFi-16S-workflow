@@ -5,10 +5,15 @@
 #   - feature table  -> feature-table.biom
 #   - taxonomy       -> taxonomy.tsv
 #   - rooted tree    -> tree.nwk
+# Optionally, the nearest-neighbour table from `asv_nearest_neighbor`
+# (--nearest-neighbor) is added as extra tax_table columns after Species:
+# nn_asv, nn_identity, nn_mismatches, nn_gaps, nn_differences. tax_table is a
+# character matrix, so convert with as.numeric() before using the numbers.
 #
 # Usage:
 #   Rscript make_phyloseq.R --table feature-table.biom --taxonomy taxonomy.tsv \
-#       --tree tree.nwk --metadata metadata.tsv --output physeq.rds
+#       --tree tree.nwk --metadata metadata.tsv [--nearest-neighbor nn.tsv] \
+#       --output physeq.rds
 
 suppressPackageStartupMessages({
     library(phyloseq)
@@ -31,6 +36,7 @@ table_file <- get_arg("--table")
 taxonomy_file <- get_arg("--taxonomy")
 tree_file <- get_arg("--tree", required = FALSE)
 metadata_file <- get_arg("--metadata")
+nn_file <- get_arg("--nearest-neighbor", required = FALSE)
 output_file <- get_arg("--output")
 
 # `phyloseq::import_biom` fails for tables with a single sample or feature.
@@ -180,6 +186,17 @@ if (length(samples) == 0) {
 
 otu_matrix <- otu_matrix[features, samples, drop = FALSE]
 taxonomy <- taxonomy[features, , drop = FALSE]
+
+# Nearest-neighbour columns; ASVs without a neighbour get NA
+if (!is.null(nn_file) && file.exists(nn_file)) {
+    nn <- read.delim(nn_file, sep = "\t", header = TRUE, quote = "",
+                     comment.char = "", check.names = FALSE,
+                     colClasses = "character")
+    nn_cols <- setdiff(names(nn), "Feature ID")
+    nn_mat <- as.matrix(nn[match(features, nn[["Feature ID"]]), nn_cols, drop = FALSE])
+    rownames(nn_mat) <- features
+    taxonomy <- cbind(taxonomy, nn_mat)
+}
 metadata <- metadata[samples, , drop = FALSE]
 
 if (!is.null(tree)) {

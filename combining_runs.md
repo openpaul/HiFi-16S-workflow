@@ -104,6 +104,15 @@ A `phyloseq` object for the per-library table is also written to
 `results/physeq_vsearch.rds` (`results/physeq_nb.rds` with `--tax_source nb`), using
 the same taxonomy and rooted tree.
 
+Both `phyloseq` objects carry five extra `tax_table` columns after `Species`
+describing each ASV's most similar other ASV (from
+`results/asv_nearest_neighbor.tsv`, a vsearch global alignment of all ASVs
+against each other): `nn_asv` (its ID), `nn_identity` (% identity),
+`nn_mismatches`, `nn_gaps` (internal gap columns) and `nn_differences`
+(mismatches + gaps; differences in length at the ends are not counted). The
+`tax_table` holds text, so use `as.numeric()` on these columns. ASVs without a
+neighbour of at least 50% identity get `NA`.
+
 ## Checking that the runs agree
 
 Before interpreting the combined table, check that the libraries of a subject are
