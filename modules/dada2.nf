@@ -289,3 +289,36 @@ process dada2_rarefaction {
         --p-min-depth 10 --p-max-depth $alpha_d
     """
 }
+// For every ASV, find the most similar other ASV (vsearch global alignment).
+// differences = mismatches + internal gap columns; terminal gaps (pure length
+// differences) are ignored, as in vsearch's default identity (--iddef 2).
+// vsearch ranks candidates by shared k-mers and aligns the best ones, so the
+// neighbour is the best of those rather than an exhaustive search.
+process asv_nearest_neighbor {
+    conda (params.enable_conda ? "$projectDir/env/qiime2-amplicon-2024.10-py310-ubuntu-conda.yml" : null)
+    container "quay.io/qiime2/amplicon@sha256:4038fd785bf4e76ddd6ec7a7f57abe94cdca6c5cd0a93d0924971a74eabd7cf2"
+    publishDir "$params.outdir/results", mode: params.publish_dir_mode
+    cpus params.vsearch_cpu
+
+    input:
+    path asv_fasta
+
+    output:
+    path "asv_nearest_neighbor.tsv", emit: nn_tsv
+
+    script:
+    """
+    vsearch --usearch_global $asv_fasta --db $asv_fasta --self \
+        --id 0.5 --maxaccepts 32 --maxrejects 256 --maxhits 1 \
+        --threads $task.cpus \
+        --userfields query+target+id+ids+mism+qilo+qihi+tilo+tihi \
+        --userout nn.raw.tsv
+    touch nn.raw.tsv  # no ASV pairs (e.g. a single ASV): header-only table
+
+    awk -F'\\t' -v OFS='\\t' '
+        BEGIN { print "Feature ID", "nn_asv", "nn_identity", "nn_mismatches", "nn_gaps", "nn_differences" }
+        { gaps = (\$7 - \$6 + 1) + (\$9 - \$8 + 1) - 2 * (\$4 + \$5)
+          print \$1, \$2, \$3, \$5, gaps, \$5 + gaps }
+    ' nn.raw.tsv > asv_nearest_neighbor.tsv
+    """
+}

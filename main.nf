@@ -21,7 +21,7 @@ include { prepare_qiime2_manifest; prepare_qiime2_manifest_skip_cutadapt; merge_
 include { import_qiime2; demux_summarize } from './modules/qc'
 
 include { learn_error; dada2_denoise; dada2_denoise_with_error_model } from './modules/dada2'
-include { mergeASV; filter_dada2; dada2_qc; dada2_rarefaction } from './modules/dada2'
+include { mergeASV; filter_dada2; dada2_qc; dada2_rarefaction; asv_nearest_neighbor } from './modules/dada2'
 
 include { class_tax; dada2_assignTax; organelle_filter } from './modules/taxonomy'
 include { export_biom; export_biom_skip_nb } from './modules/taxonomy'
@@ -239,6 +239,9 @@ workflow pb16S {
             asv_fasta_final = filter_dada2.out.asv_seq_fasta
         }
         dada2_qc(mergeASV.out.asv_stats, asv_freq_final, metadata_file)
+
+        // Most similar other ASV for every ASV (added to the phyloseq objects)
+        asv_nearest_neighbor(asv_fasta_final)
 
         // Rarefaction and phylogeny
         if (params.rarefaction_depth > 0) {
