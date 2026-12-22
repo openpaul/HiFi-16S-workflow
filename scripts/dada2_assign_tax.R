@@ -1,17 +1,21 @@
 library(dada2)
 
 # Usage:
-#   Rscript dada2_assign_tax.R <asv.fasta> <threads> <minBoot> <nb_db> <db_to_prioritize> <ref_db>...
+#   Rscript dada2_assign_tax.R <asv.fasta> <threads> <minBoot> <nb_db> \
+#       <db_to_prioritize> <silva_ranks_script> <ref_db>...
 #
 # nb_db = "all"                 -> classify against Silva, GTDB and GG2 and merge the
 #                                  results (preferring db_to_prioritize); expects three
 #                                  reference files in the order Silva, GTDB, GG2.
 # nb_db = "Silva"|"GTDB"|"GG2"  -> classify against that one database only, no merging;
 #                                  expects one reference file. db_to_prioritize is ignored.
+#
+# The SILVA reference works whether it is a 138.x trainset or a 144 trainset with
+# the extra kingdom rank; silva_ranks.R detects which layout the file uses.
 
 args <- commandArgs(trailingOnly = TRUE)
 
-if (length(args) < 6) {
+if (length(args) < 7) {
   stop("Wrong number of arguments", call. = FALSE)
 }
 
@@ -20,7 +24,10 @@ threads <- as.numeric(args[2])
 minBoot_num <- as.numeric(args[3])
 nb_db <- args[4]
 db_to_prioritize <- args[5]
-ref_dbs <- args[6:length(args)]
+ranks_script <- args[6]
+ref_dbs <- args[7:length(args)]
+
+source(ranks_script)
 
 valid_dbs <- c("GG2", "GTDB", "Silva")
 if (!(nb_db %in% c("all", valid_dbs))) {
@@ -54,18 +61,25 @@ binomial_species <- function(df) {
 }
 
 classify_silva <- function(ref) {
+  # SILVA >= 144 has a kingdom rank below the domain; the taxLevels have to
+  # match the reference or every rank shifts by one
+  levels <- silva_tax_levels(ref)
   spec <- assignTaxonomy(seqs,
     refFasta = ref, minBoot = minBoot_num,
-    multithread = threads, outputBootstraps = TRUE
+    multithread = threads, outputBootstraps = TRUE,
+    taxLevels = levels
   )
   # Convert to df to handle n=1
   spec <- fix_rank_colnames(as.data.frame(spec))
-  spec <- cbind(spec, data.frame("Assignment" = rep("Silva 138.2", nrow(spec))))
   spec <- binomial_species(spec)
+  spec <- cbind(spec, data.frame("Assignment" = rep(silva_label(ref), nrow(spec))))
+  # silva_nb.tsv keeps the full SILVA lineage, including the kingdom rank of
+  # SILVA >= 144, which the shared 7-rank table cannot hold
   write.table(data.frame("Feature ID" = otu_id, spec), "silva_nb.tsv",
     quote = FALSE, sep = "\t", row.names = FALSE
   )
-  spec
+  folded <- silva_pipeline_table(spec[, seq_len(2 * length(levels)), drop = FALSE], levels)
+  cbind(folded, data.frame("Assignment" = spec[, "Assignment"]))
 }
 
 classify_gtdb <- function(ref) {

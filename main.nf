@@ -229,7 +229,7 @@ workflow pb16S {
         if (params.organelle_filter) {
             organelle_filter(filter_dada2.out.asv_freq, filter_dada2.out.asv_seq,
                              filter_dada2.out.asv_seq_fasta, file(params.silva_db),
-                             params.flag_organelles_script)
+                             params.flag_organelles_script, params.silva_ranks_script)
             asv_freq_final = organelle_filter.out.asv_freq
             asv_seq_final = organelle_filter.out.asv_seq
             asv_fasta_final = organelle_filter.out.asv_seq_fasta
@@ -267,6 +267,7 @@ workflow pb16S {
         } else {
             dada2_assignTax(asv_fasta_final, asv_seq_final,
                           asv_freq_final, nb_ref_dbs, params.dadaAssign_script,
+                          params.silva_ranks_script,
                           params.nb_db, params.db_to_prioritize)
             export_biom(asv_freq_final, dada2_assignTax.out.best_nb_tax, 
                        class_tax.out.tax_tsv)

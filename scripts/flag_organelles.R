@@ -3,7 +3,8 @@ library(dada2)
 # Flag ASVs that SILVA classifies as chloroplast, mitochondria or eukaryote.
 #
 # Usage:
-#   Rscript flag_organelles.R <asv.fasta> <threads> <silva_trainset.fa.gz> <minBoot>
+#   Rscript flag_organelles.R <asv.fasta> <threads> <silva_trainset.fa.gz> <minBoot> \
+#       <silva_ranks_script>
 #
 # Writes:
 #   organelle_ids.tsv      QIIME 2 feature metadata (feature-id + reason) of the
@@ -11,18 +12,21 @@ library(dada2)
 #   silva_organelle_nb.tsv SILVA Naive-Bayes classification of all ASVs
 
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 4) {
-  stop("Usage: flag_organelles.R <asv.fasta> <threads> <silva_db> <minBoot>", call. = FALSE)
+if (length(args) != 5) {
+  stop("Usage: flag_organelles.R <asv.fasta> <threads> <silva_db> <minBoot> <silva_ranks_script>",
+    call. = FALSE
+  )
 }
 
 seqs <- getSequences(args[1])
 threads <- as.numeric(args[2])
 silva_db <- args[3]
 min_boot <- as.numeric(args[4])
+source(args[5])
 
 tax <- assignTaxonomy(seqs,
-  refFasta = silva_db, minBoot = min_boot,
-  multithread = threads
+  refFasta = silva_db, minBoot = min_boot, multithread = threads,
+  taxLevels = silva_tax_levels(silva_db)
 )
 # Convert to df to handle n=1
 tax <- as.data.frame(tax, stringsAsFactors = FALSE)

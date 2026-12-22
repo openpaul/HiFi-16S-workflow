@@ -60,6 +60,7 @@ process dada2_assignTax {
     path asv_freq
     path nb_ref_dbs
     path assign_script
+    path ranks_script
     val(nb_db)
     val(db_to_prioritize)
 
@@ -72,7 +73,7 @@ process dada2_assignTax {
 
     script:
     """
-    Rscript --vanilla $assign_script $asv_seq_fasta $task.cpus 80 $nb_db $db_to_prioritize $nb_ref_dbs
+    Rscript --vanilla $assign_script $asv_seq_fasta $task.cpus 80 $nb_db $db_to_prioritize $ranks_script $nb_ref_dbs
 
     qiime feature-table transpose --i-table $asv_freq \
         --o-transposed-feature-table transposed-asv.qza
@@ -168,6 +169,7 @@ process organelle_filter {
     path asv_seq_fasta
     path silva_db
     path flag_script
+    path ranks_script
 
     output:
     path "table_no_organelles.qza", emit: asv_freq
@@ -180,7 +182,7 @@ process organelle_filter {
 
     script:
     """
-    Rscript --vanilla $flag_script $asv_seq_fasta $task.cpus $silva_db 80 > organelle_summary.txt
+    Rscript --vanilla $flag_script $asv_seq_fasta $task.cpus $silva_db 80 $ranks_script > organelle_summary.txt
     cat organelle_summary.txt
 
     if [ \$(tail -n +2 organelle_ids.tsv | wc -l) -gt 0 ]
