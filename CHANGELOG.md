@@ -13,6 +13,10 @@
 - Added `--organelle_filter` to remove chloroplast, mitochondrial and eukaryotic ASVs
   (classified with SILVA) right after ASV filtering, so all downstream steps use the
   cleaned table.
+- Checked the other reference databases: GreenGenes2 2024.09 is still the current release, but
+  GTDB is at r232 (Apr 2026) while the pipeline uses r220. Both GTDB paths stay on r220 because
+  GTDB publishes no DADA2-formatted reference after r220, and moving only the VSEARCH reference
+  would leave the two GTDB references two releases apart. Documented in the README instead.
 - The phyloseq export sets uninformative labels ("uncultured ...", "... metagenome",
   "unidentified", "Unassigned") to NA.
 - Fixed a typo in the `filter_dada2` branch that uses only `--p-min-frequency`.

@@ -343,6 +343,18 @@ pipeline steps are not able to find specific command-line tools (e.g. qiime).
   then used, and `best_taxonomy.tsv` is its classification with one consistent nomenclature.
   Only the database you choose needs to be present.
 
+- Which database versions does the pipeline use?
+
+  | database | version | current upstream release | notes |
+  |---|---|---|---|
+  | SILVA (SSU) | 144 (Aug 2026) | 144 | DADA2 trainset from arb-silva.de, md5-checked by `--download_db` |
+  | GTDB | r220 | r232 (Apr 2026) | GTDB publishes no DADA2-formatted reference after r220 (DADA2's page has not been updated since r202), so both GTDB paths stay on r220 to keep the VSEARCH and Naive-Bayes references on the same release |
+  | GreenGenes2 | 2024.09 | 2024.09 | already current; no newer release exists |
+
+  Moving GTDB to r232 means producing our own DADA2 trainset from `ssu_all_r232.fna.gz`
+  (the header taxonomy needs its `d__`-style prefixes and `[location=…]` annotations removed),
+  because the community file does not exist for it. Feel free to open an issue if you want that.
+
 - What changed with the SILVA 144 database?
 
   SILVA 144 (SSU, August 2026) is the current release and the default `--silva_db`. Two things
