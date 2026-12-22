@@ -62,7 +62,9 @@ def helpMessage() {
                     downloaded from QIIME database)
     --vsearch_tax    Location of VSEARCH database taxonomy (e.g. silva-138-99-tax.qza can be
                     downloaded from QIIME database)
-    --silva_db   Location of Silva 138 database for taxonomy classification 
+    --silva_db   Location of the SILVA SSU database for taxonomy classification.
+                 Default downloads the SILVA 144 DADA2 trainset from arb-silva.de;
+                 the 138.x trainsets are still understood (rank layout is autodetected)
     --gtdb_db    Location of GTDB r202 for taxonomy classification
     --gg2_db    Location of GreenGenes2 database for taxonomy classification
     --db_to_prioritize    Prioritize this database for taxonomy assignment. Must be one of the 
@@ -125,13 +127,16 @@ process download_db {
     echo "Downloading GG2 sequences for Naive Bayes classifier..."
     wget -N --content-disposition 'https://zenodo.org/records/14169078/files/gg2_2024_09_toSpecies_trainset.fa.gz?download=1'
     
-    echo "Downloading SILVA sequences for Naive Bayes classifier..."
-    wget -N --content-disposition 'https://zenodo.org/records/14169026/files/silva_nr99_v138.2_toSpecies_trainset.fa.gz?download=1'
+    echo "Downloading SILVA 144 sequences for Naive Bayes classifier..."
+    wget -N 'https://www.arb-silva.de/fileadmin/silva_databases/release_144/DADA2/1.36.0/SSU/silva_nr99_v144_toSpecies_trainset.fa.gz'
+    echo "3b879fbc7237f951027c306a1b2b15f9  silva_nr99_v144_toSpecies_trainset.fa.gz" | md5sum -c -
     
     echo "Downloading GTDB sequences for Naive Bayes classifier..."
     wget -N --content-disposition 'https://zenodo.org/records/13984843/files/GTDB_bac120_arc53_ssu_r220_fullTaxo.fa.gz?download=1'
     
     echo "Downloading SILVA sequences and taxonomies for VSEARCH..."
+    # QIIME 2 only publishes SILVA 138-99 QZAs; SILVA 144 is used for the
+    # Naive Bayes classification above (no 144 QZA exists)
     wget -N --content-disposition 'https://data.qiime2.org/2024.10/common/silva-138-99-seqs.qza'
     wget -N --content-disposition 'https://data.qiime2.org/2024.10/common/silva-138-99-tax.qza'
 
