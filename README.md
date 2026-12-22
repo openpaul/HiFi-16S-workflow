@@ -119,7 +119,9 @@ nextflow run main.nf --help
                 downloaded from QIIME database)
   --vsearch_tax    Location of VSEARCH database taxonomy (e.g. silva-138-99-tax.qza can be
                    downloaded from QIIME database)
-  --silva_db   Location of Silva 138 database for taxonomy classification 
+  --silva_db   Location of the SILVA SSU database for taxonomy classification.
+               Default downloads the SILVA 144 DADA2 trainset from arb-silva.de;
+               the 138.x trainsets are still understood (rank layout is autodetected)
   --gtdb_db    Location of GTDB r202 for taxonomy classification
   --gg2_db    Location of GreenGenes2 database for taxonomy classification
   --db_to_prioritize    Prioritize this database for taxonomy assignment. Must be one of the 
@@ -340,6 +342,32 @@ pipeline steps are not able to find specific command-line tools (e.g. qiime).
   To skip the merging altogether, set `--nb_db Silva` (or `GTDB`, `GG2`). Only that database is
   then used, and `best_taxonomy.tsv` is its classification with one consistent nomenclature.
   Only the database you choose needs to be present.
+
+- What changed with the SILVA 144 database?
+
+  SILVA 144 (SSU, August 2026) is the current release and the default `--silva_db`. Two things
+  about it matter downstream:
+
+  1. Its taxonomy has a kingdom rank below the domain (LPSN: `Bacillati`, `Pseudomonadati`,
+     `Thermoproteati`, ...), so the DADA2 trainset carries one rank more than the 138.x trainsets.
+     `dada2::assignTaxonomy()` names its columns after a fixed 7-name default, so it has to be
+     given the matching `taxLevels` or every rank shifts by one. `scripts/silva_ranks.R` detects
+     the layout from the reference itself and passes the right `taxLevels`, so both the 138.x and
+     the 144 trainsets work without further settings. Because the shared table that Silva, GTDB and
+     GreenGenes2 are merged in has no kingdom rank, the kingdom is dropped there (the domain keeps
+     the `Kingdom` slot, as it already does for GTDB and GreenGenes2). The full SILVA lineage,
+     kingdom included, is kept in `results/nb_tax/silva_nb.tsv`.
+
+  2. SILVA 144 clusters its Ref NR 99 dataset at 99% identity instead of keeping one representative
+     per sequence, so individual sequences are no longer guaranteed to be in it. In practice the
+     trainset grew to 659,032 sequences (from 452,055) and covers 5,457 genera (from 4,056), while
+     the share of entries that reach a species name dropped from 23.6% to 12.2%. Genus- and
+     family-level assignments therefore get better coverage, whereas species-level calls get
+     sparser and, when present, may come from a cluster representative rather than that exact
+     isolate. All cultured (40,088) and type-strain (32,618) sequences are still included. This is
+     one more reason the default `--db_to_prioritize GG2` is a good choice for species, and why
+     SILVA species names should be read as hypotheses. Note that the Naive-Bayes step also needs
+     noticeably more memory than with 138.2, because the reference is ~46% bigger.
 
   There is also a VSEARCH taxonomy classification using the a single database (GTDB r220 by default) only in the file called
   `results/vsearch_merged_freq_tax.tsv` that may provide a more consistent annotation. This uses

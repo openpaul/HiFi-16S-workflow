@@ -16,6 +16,20 @@
 - The phyloseq export sets uninformative labels ("uncultured ...", "... metagenome",
   "unidentified", "Unassigned") to NA.
 - Fixed a typo in the `filter_dada2` branch that uses only `--p-min-frequency`.
+- Updated the Naive Bayes SILVA reference to SILVA 144 (SSU, August 2026), the current release:
+  `--download_db` now fetches `silva_nr99_v144_toSpecies_trainset.fa.gz` from arb-silva.de and
+  verifies its md5. SILVA 144 introduced a kingdom rank below the domain (`Bacillati`,
+  `Pseudomonadati`, ...) and thereby one rank more than the 138.x trainsets; `assignTaxonomy()` was
+  silently mislabelling every rank after the domain for such a reference, so `scripts/silva_ranks.R`
+  now detects the layout from the reference and passes the matching `taxLevels`. The kingdom is
+  dropped from the merged 7-rank table (the domain keeps the `Kingdom` slot, as for GTDB and GG2)
+  and kept in `results/nb_tax/silva_nb.tsv`. 138.x trainsets still work unchanged, and the
+  `Assignment` column now reads `Silva 144` / `Silva 138.2` according to the reference used.
+- SILVA 144 clusters Ref NR 99 at 99% identity, which raises reference coverage (659,032 sequences
+  and 5,457 genera, from 452,055 and 4,056) but lowers species-level coverage (12.2% of entries
+  reach a species name, from 23.6%), so species-level calls shift more of the workload onto
+  GreenGenes2/GTDB via `--db_to_prioritize`. The Naive Bayes step also needs more memory, as the
+  reference is ~46% larger.
 
 # v0.9 changelog
 - Refactored codes, split sections into modules
